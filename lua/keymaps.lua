@@ -52,6 +52,7 @@ map("n", L'ei', C'edit $MYVIMRC',                 'init.lua')
 map("n", L"en", C"lua MiniNotify.show_history()", "Notifications")
 map("n", L"eq", explore_quickfix,                 "Quickfix")
 map("n", L"el", explore_locations,                "Locations")
+map("n", L"eu", C"Undotree",                      "Undo tree")
 
 -- ( Find )---------------------------------------------------------------------------
 
@@ -121,10 +122,22 @@ map("n", L"mt", C"lua MiniMap.toggle()",       "Toggle map")
 
 -- ( Other )---------------------------------------------------------------------------
 
+-- Remove plugins no longer listed in `vim.pack.add` specs (0.12-compatible `:packdel ++all`)
+local clean_plugins = function()
+  local inactive = vim.tbl_map(function(plugin) return plugin.spec.name end,
+    vim.tbl_filter(function(plugin) return not plugin.active end, vim.pack.get(nil, { info = false })))
+  if #inactive == 0 then
+    vim.notify('No inactive plugins', vim.log.levels.INFO)
+    return
+  end
+  vim.pack.del(inactive)
+end
+
 map("n", L"om", C"Mason",                      "Mason")
 map("n", L"os", C"lua MiniStarter.open()",     "Open MiniStarter")
-map("n", L"ou", C"DepsUpdate",                 "Update deps")
-map("n", L"oc", C"DepsClean",                  "Clean deps")
+map("n", L"ou", C"lua vim.pack.update()",      "Update plugins")
+map("n", L"oc", clean_plugins,                 "Clean plugins")
+map("n", L"or", C"restart",                    "Restart Nvim")
 map("n", L"ot", C"botright vsplit | terminal", "Open Terminal")
 
 -- ( Session )---------------------------------------------------------------------------

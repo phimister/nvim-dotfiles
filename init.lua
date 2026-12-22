@@ -1,19 +1,25 @@
 -- ( init )----------------------------------------------
 
--- First time setup for 'mini.nvim', clone manually in a way that it gets managed by 'mini.deps'
-local path_package = vim.fn.stdpath('data') .. '/site/'
-local mini_path = path_package .. 'pack/deps/start/mini.nvim'
-if not vim.loop.fs_stat(mini_path) then
-  vim.cmd('echo "Installing `mini.nvim`" | redraw')
-  local clone_cmd = { 'git', 'clone', '--filter=blob:none', 'https://github.com/nvim-mini/mini.nvim', mini_path }
-  vim.fn.system(clone_cmd)
-  vim.cmd('packadd mini.nvim | helptags ALL')
-  vim.cmd('echo "Installed `mini.nvim`" | redraw')
-end
+-- Run ':TSUpdate' after 'nvim-treesitter' is installed/updated (compiles parsers).
+-- Registered before the first `vim.pack.add()` so install events are caught.
+vim.api.nvim_create_autocmd('PackChanged', {
+  callback = function(ev)
+    local name, kind = ev.data.spec.name, ev.data.kind
+    if name == 'nvim-treesitter' and (kind == 'install' or kind == 'update') then
+      if not ev.data.active then vim.cmd.packadd('nvim-treesitter') end
+      vim.cmd('TSUpdate')
+    end
+  end,
+  desc = 'Update tree-sitter parsers after install/update',
+})
 
--- Set up 'mini.deps'
-require('mini.deps').setup({ path = { package = path_package } })
-local add, now, later = MiniDeps.add, MiniDeps.now, MiniDeps.later
+-- Install 'mini.nvim' with the built-in 'vim.pack' plugin manager (Neovim >= 0.12)
+vim.pack.add({ 'https://github.com/nvim-mini/mini.nvim' })
+
+-- Loading helpers: 'MiniMisc.safely()' replacements for 'mini.deps' now/later
+local safely = require('mini.misc').safely
+local now = function(f) safely('now', f) end
+local later = function(f) safely('later', f) end
 
 -- ( basics )----------------------------------------------
 
@@ -341,17 +347,10 @@ end)
 -- ( plugins )--------------------------------------------
 
 now(function()
-  add({
-    source = 'nvim-treesitter/nvim-treesitter',
-    hooks = { post_checkout = function() vim.cmd('TSUpdate') end },
-  })
-
-  add({
-    source = 'https://github.com/nvim-treesitter/nvim-treesitter-textobjects',
-  })
-
-  add({
-    source = 'https://github.com/nvim-treesitter/nvim-treesitter-context',
+  vim.pack.add({
+    'https://github.com/nvim-treesitter/nvim-treesitter',
+    'https://github.com/nvim-treesitter/nvim-treesitter-textobjects',
+    'https://github.com/nvim-treesitter/nvim-treesitter-context',
   })
 
   -- Ensure installed
@@ -371,9 +370,10 @@ now(function()
 end)
 
 now(function()
-  add({
-    source = 'https://github.com/neovim/nvim-lspconfig',
-    depends = { 'https://github.com/mason-org/mason.nvim' },
+  -- 'mason.nvim' is listed first: replaces mini.deps `depends` and is loaded before the setup below
+  vim.pack.add({
+    'https://github.com/mason-org/mason.nvim',
+    'https://github.com/neovim/nvim-lspconfig',
   })
 
   require('mason').setup()
@@ -388,6 +388,9 @@ now(function()
   })
 end)
 
-later(function() add({ source = 'https://github.com/rafamadriz/friendly-snippets' }) end)
+later(function() vim.pack.add({ 'https://github.com/rafamadriz/friendly-snippets' }) end)
 
--- later(function() add({ source = 'https://github.com/MeanderingProgrammer/render-markdown.nvim' }) end)
+-- Load built-in 'nvim.undotree' plugin (used by `<Leader>eu` mapping)
+later(function() vim.cmd('packadd nvim.undotree') end)
+
+-- later(function() vim.pack.add({ 'https://github.com/MeanderingProgrammer/render-markdown.nvim' }) end)
